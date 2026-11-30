@@ -17,7 +17,8 @@ COPY backend/ ./backend/
 COPY --from=frontend /src/dist ./frontend/dist
 RUN mkdir -p /app/data/gtfs && chown -R app:app /app/data
 USER app
+# Render (and Fly) inject PORT; default 8080 keeps local docker runs working.
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
   CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/api/health' % os.environ.get('PORT', '8080'))"
 CMD ["sh", "-c", "exec uvicorn main:app --app-dir backend --host 0.0.0.0 --port ${PORT:-8080}"]

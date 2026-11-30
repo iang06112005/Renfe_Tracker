@@ -2,7 +2,7 @@
 
 Mapa en vivo de los trenes de Renfe (Cercanías, y AVE / Media Distancia / Larga Distancia) y, en otro modo, la red de Metro de Madrid. Un solo proceso FastAPI sirve la API y el frontend ya compilado. El navegador no llama a `gtfsrt.renfe.com` ni al GTFS del metro.
 
-La contraseña es de grupo, no hay cuentas. Se lee de `RENFE_TRACKER_PASSWORD` (no la subas al repositorio). Sin esa variable el proceso no arranca. `/api/health` queda abierto para que Fly pueda comprobar el servicio; `/api/trains` y el mapa piden la cookie de sesión.
+La contraseña es de grupo, no hay cuentas. Se lee de `RENFE_TRACKER_PASSWORD` (no la subas al repositorio). Sin esa variable el proceso no arranca. `/api/health` queda abierto para el health check del host (Render / Fly); `/api/trains` y el mapa piden la cookie de sesión.
 
 El feed de Cercanías incluye también Rodalies. Esos trenes se agrupan por el prefijo de dos cifras del `route_id` y el mapa los nombra por ciudad (10 Madrid, 30 Sevilla, 51 Barcelona, 60 Bilbao…). Rodalies va en naranja y el resto de Cercanías en rojo, salvo Madrid, donde cada línea usa su color público (C4 azul, C5 amarillo y el resto según `route_color`). AVE, AVLO y AVE INT son alta velocidad, en morado. MD, Regional, Avant e Intercity son media distancia. Alvia, Euromed y Tren Celta son larga distancia. Un MD no lleva etiqueta de AVE. Iryo y Ouigo no están en esos ficheros y no se dibujan.
 
@@ -51,11 +51,27 @@ curl.exe -b cookies.txt "http://127.0.0.1:8000/api/trains?type=all"
 
 `type` admite `cercanias`, `ld` o `all`. El backend guarda cada feed 15 segundos. El mapa pide datos cada 5 segundos.
 
-## Despliegue en Fly.io
+## Despliegue en Render (gratis)
 
-La URL pública es `https://<app>.fly.dev` (HTTPS de Fly, sin dominio propio). La región es `cdg` (París): Madrid ya no admite máquinas nuevas. Una sola máquina de 256 MB; la caché vive en memoria, así que no escales a más de una. Si no hay visitas, la máquina puede dormirse y la primera petición la despierta.
+Un solo **Web Service** con el `Dockerfile` de la raíz: API + frontend en el mismo proceso. El plan free **se duerme sin tráfico**; la primera visita tras el sueño tarda (cold start, a veces 30–60 s o más). La caché GTFS vive en el disco efímero del servicio: al dormir o redesplegar se vuelve a descargar.
 
-Hace falta [flyctl](https://fly.io/docs/flyctl/install/). Desde la raíz del repo:
+Archivo de ayuda: `render.yaml` (Blueprint). URL típica: `https://renfe-tracker.onrender.com` (Render puede añadir un sufijo si el nombre está pillado).
+
+### Pasos en el panel de Render
+
+1. Entra en [https://dashboard.render.com](https://dashboard.render.com) y conecta tu cuenta de GitHub.
+2. **New → Blueprint** y elige el repo `Renfe_Tracker` (o **New → Web Service** y el mismo repo).
+3. Branch a desplegar: el de esta app (p. ej. `cursor/render-free-hosting-fa29` o `main` cuando esté mergeado). Runtime: **Docker**. Región sugerida: Frankfurt.
+4. Health Check Path: `/api/health` (ya viene en `render.yaml`).
+5. Environment → añade `RENFE_TRACKER_PASSWORD` = la contraseña del grupo (tipo Secret). Render inyecta `PORT` solo; no hace falta definirlo.
+6. Create / Deploy. Espera a que el build Docker termine y el health check pase.
+7. Abre la URL del servicio (`https://<nombre>.onrender.com`), introduce la contraseña y comprueba el mapa.
+
+Si creas el Web Service a mano (sin Blueprint): **Dockerfile** en la raíz, comando por defecto del `Dockerfile` (no hace falta override), mismo health check y la misma variable de entorno.
+
+## Despliegue en Fly.io (alternativa)
+
+La URL pública es `https://<app>.fly.dev`. Región `cdg` en `fly.toml`. Una sola máquina; la caché va en memoria/disco efímero. Sin visitas puede dormirse.
 
 ```powershell
 fly auth login
@@ -65,6 +81,4 @@ fly deploy --ha=false
 fly open
 ```
 
-Si `renfe-tracker` ya existe, cambia `app` en `fly.toml` por otro nombre, créalo con `fly apps create <nombre>` y usa ese nombre en `fly secrets` y en la URL `https://<nombre>.fly.dev`.
-
-La comprobación de salud de Fly llama a `GET /api/health` y no necesita contraseña.
+Si `renfe-tracker` ya existe, cambia `app` en `fly.toml`. Health check: `GET /api/health`.

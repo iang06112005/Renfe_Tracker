@@ -1,0 +1,14 @@
+# Blueprint de Render (plan free). Un solo Web Service: FastAPI + frontend.
+# Tras conectar el repo, define RENFE_TRACKER_PASSWORD en el panel (no va en git).
+services:
+  - type: web
+    name: renfe-tracker
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: RENFE_TRACKER_PASSWORD
+        sync: false
